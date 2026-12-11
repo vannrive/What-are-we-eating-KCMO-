@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KC, What Are We Eating?</title>
+<meta name="claude:search" content="A playful Kansas City food decision tool. Feed Me Now gives three restaurant picks, plus a spin-the-wheel, a swipe deck, a short craving quiz and a one-tap pick-for-me button. Looks like a bold coral and cream food app. Similar to a dating-app swipe deck for restaurants.">
+<style>
+:root{--bg:#fff6e5;--ink:#2b1a14;--card:#fff;--coral:#ff6b57;--red:#d92f20;--yel:#ffc93c;--mut:#6b564d;--line:#f0dcc0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1412;--ink:#fff1e0;--card:#2c1e1a;--mut:#d3b9a8;--line:#4a342d;--red:#ff7a68}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+h1,h2,h3{font-family:Impact,"Arial Black",system-ui,sans-serif;letter-spacing:.5px;margin:.2em 0;text-transform:uppercase}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;border-bottom:2px solid var(--line)}
+nav button{white-space:nowrap}main{max-width:760px;margin:0 auto;padding:14px}
+.b,button{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:999px;padding:12px 18px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.b.p,button.p{background:var(--coral);color:#2b1a14;border-color:#2b1a14}.b.y,button.y{background:var(--yel);color:#2b1a14;border-color:#2b1a14}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hero{background:linear-gradient(135deg,var(--coral),var(--yel));color:#2b1a14;border-radius:28px;padding:26px 20px;margin-bottom:16px}
+.hero h1{font-size:clamp(2rem,9vw,3.4rem);line-height:1}.grid{display:grid;gap:10px}.g2{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border-radius:24px;overflow:hidden;border:2px solid var(--line);margin:12px 0;animation:in .3s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.ph{height:110px;display:flex;align-items:center;justify-content:center;font-size:56px}.bd{padding:14px}
+.m{color:var(--mut);margin:0 0 6px;font-weight:600}.tg span{display:inline-block;background:var(--line);border-radius:99px;padding:2px 10px;margin:2px 4px 2px 0;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.k{font-size:14px;color:var(--mut)}
+details{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:8px 14px;margin-bottom:12px}
+select{font:inherit;padding:8px;border-radius:10px;margin:4px 6px 4px 0;background:var(--bg);color:var(--ink);border:2px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:6px 12px;min-height:38px}.chips .on{background:var(--yel);color:#2b1a14}
+.note{font-size:13px;color:var(--mut)}.big{font-size:1.4rem}
+#sw{position:relative;height:430px;touch-action:pan-y}#sw .card{position:absolute;inset:0;margin:0;touch-action:none;cursor:grab}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--coral)}
+canvas{max-width:100%;display:block;margin:0 auto}svg{max-width:100%}
+</style></head><body>
+<nav aria-label="Main"><button onclick="go('home')">Home</button><button class="p" onclick="go('feed')">Feed me</button><button onclick="go('wheel')">Wheel</button><button onclick="go('swipe')">Swipe</button><button onclick="go('quiz')">Craving</button><button onclick="go('giveup')">Give up</button><button onclick="go('browse')">Browse/Map</button><button onclick="go('saved')">Saved <span id="cnt">0</span></button><button onclick="go('tried')">My Eats</button></nav>
+<main><details id="fl"><summary><b>Filters</b> (optional)</summary><div id="fb"></div></details><div id="app" aria-live="polite"></div>
+<p class="note">Data: real Kansas City-area restaurants. The first 22 entries have price tiers and map positions from general knowledge, <b>not yet verified</b>. The rest come from the GoKC and Visit KC restaurant listings (name, area, cuisine only). Price tiers marked “est.” are my rough guesses from cuisine and style, not menu data. Hours, phone and ordering links are “Not available”. Check before you drive.</p></main>
+<script>
+// ---- Editable seed database. Row: name, city, state, area, cuisine, price(1-4), lat, lng, description, known-for, categories, tags
+const est=a=>{const n=a[0],u=a[4];if(/1587|Ramsay|Fogo|Stock Hill|Ocean Prime/.test(n))return 4;if(u=="Steakhouse")return 3;if(u=="Mexican")return /Tacos|Taqueria|Birria|Tortilleria|Camino|Alteno|Barrio|Manny/.test(n)?1:2;if(/Burgers|Sandwiches|Dessert/.test(u))return 1;if(a[11].includes("date"))return 3;return 2};
+const G=(c,s,h,l)=>l.split(";").map(x=>{const[n,u,t]=x.split("|");return[n,c,s,h,u,0,null,null,"","",[u],t?t.split(","):[]]});
+const KM="Kansas City",XT=[
+...G(KM,"MO","Crossroads",`1587 Prime|Steakhouse|date;Anjin|Asian;Baramee Thai Bistro|Thai;Buffalo State Pizza Co.|Pizza;Cosmo Burger|Burgers;EggTC|Breakfast;Extra Virgin|Mediterranean;Farina|Italian;Lulu’s Thai Noodle Shop|Thai;Pokesan|Asian;Tacos Valentina|Mexican`),
+...G(KM,"MO","River Market",`Blue Nile Cafe|Ethiopian;Carollo’s Italian Grocery|Sandwiches;Disco Burger|Burgers;Enzo Bistro & Wine Bar|Mediterranean;Farm House|Breakfast;Habashi House|Mediterranean;Il Lazzarone|Pizza;KC Taco Company|Mexican;Le Fou Frog|French|date;Minsky’s Pizza (City Market)|Pizza;Nguyen Pho & Grill|Asian;Pigwich|Sandwiches;Tenderloin Grill|Sandwiches|comfort`),
+...G(KM,"MO","Westport",`Brix Cantina|Mexican;Char Bar|BBQ;Chewology Gyoza Bar|Asian;Green Room Burgers & Beer|Burgers;India Palace|Indian;Koko Korean Kitchen|Asian;Moti Mahal|Indian;Niecie’s Restaurant|Comfort|comfort;Providence Pizza|Pizza;Sama Zama|Asian;Westport Cafe & Bar|French|date;Westport Flea Market Bar & Grill|Burgers`),
+...G(KM,"MO","Country Club Plaza",`Bay Boy Specialty Sandwiches|Sandwiches;Fogo de Chão|Steakhouse|date;Minsky’s Pizza|Pizza;Ocean Prime|Seafood|date;Snooze an A.M. Eatery|Brunch;Stock Hill|Steakhouse|date;The Classic Cup Cafe|Breakfast`),
+...G(KM,"MO","39th Street",`Friends Sushi & Bento|Sushi;Genghis Khan Mongolian Grill|Asian;Island Spice|Caribbean;Jazz, A Louisiana Kitchen|Comfort;Room 39|Brunch;Saigon 39|Asian;Tannoor Mediterranean Grill|Mediterranean`),
+...G(KM,"MO","Midtown",`Barbacoa|Mexican;Nour’s|Mediterranean;Seva Cuisine of India|Indian|date;The Fix KC|Vegan;M&M Bakery and Deli|Sandwiches`),
+...G(KM,"MO","Waldo",`Jasper’s Restaurant|Italian|date;Jovito’s Italian Cafe|Italian;Tasso’s Greek Restaurant|Mediterranean`),
+...G(KM,"MO","Southwest Blvd",`La Bodega|Mediterranean|date;Manny’s Mexican Restaurant|Mexican;Tacos El Gallo|Mexican;Tacos El Pueblito|Mexican`),
+...G(KM,"MO","Westside",`Yoli Tortilleria|Mexican;Clay & Fire|Mediterranean;Los Alamos Market y Cocina|Mexican`),
+...G(KM,"MO","Union Hill",`Orange by Devoured|Pizza`),
+...G(KM,"MO","Power & Light",`Blue Sushi Sake Grill|Sushi;Palm Tree Club|Seafood`),
+...G(KM,"MO","Crown Center",`Burnt End BBQ|BBQ;Pierpont’s at Union Station|Steakhouse|date`),
+...G(KM,"MO","West Bottoms",`Golden Ox|Steakhouse|date;Chef J BBQ|BBQ`),
+...G(KM,"MO","Columbus Park",`Vietnam Cafe|Asian;Princess Garden|Asian`),
+...G(KM,"MO","East Side",`LC’s Bar-B-Q|BBQ;LC’s Hamburgers|Burgers`),
+...G(KM,"MO","Brookside",`Aixois French Bistro|French|date;Brookside Barrio|Mexican;Foo’s Frozen Custard|Dessert`),
+...G(KM,"MO","Northeast",`Pho KC|Asian;Taqueria Mexico II|Mexican`),
+...G(KM,"MO","Stadium area",`Dixon’s Famous Chili|Comfort|comfort`),
+...G(KM,"MO","Martin City",`Jess & Jim’s Steak House|Steakhouse|date`),
+...G(KM,"MO","South KC",`Thai House|Thai;Red Bridge Barrio|Mexican`),
+...G(KM,"KS","Strawberry Hill",`Breit’s Stein & Deli|Sandwiches;El Camino Real|Mexican`),
+...G(KM,"KS","",`Donnell’s Kitchen & Lounge|Comfort|comfort;GG’s Birria Barbacoa Cafe|Mexican;Tacos El Tio|Mexican;Woodyard Bar-B-Que|BBQ;Rosedale Barbeque|BBQ;Joe’s Kansas City Bar-B-Que (Village West)|BBQ`),
+...G("Overland Park","KS","",`ABC Cafe|Asian;Chosun Korean BBQ|Asian;Fiorella’s Jack Stack (Overland Park)|BBQ;KC Craft Ramen|Asian;Q39 South|BBQ;Szechuan Dynasty|Asian;Taco Naco|Mexican;Taj Palace|Indian;The Brass Onion|Comfort|comfort`),
+...G("Leawood","KS","",`Bamboo Penny’s|Thai;BRGR Kitchen + Bar|Burgers;Paros Estiatorio|Mediterranean|date;Plate|Italian;Sushi Uni|Sushi;Rye|Comfort;Bristol Seafood Grill (Leawood)|Seafood|date`),
+...G("Lenexa","KS","",`Burg & Barrel|Burgers;Murphy’s Corner|Burgers|late;Sura Korean BBQ|Asian`),
+...G("Olathe","KS","",`Carmen’s Cocina II|Mexican;Darna Mediterranean Cuisine|Mediterranean;Joe’s KC (Olathe)|BBQ;Romeito Cuban Restaurant|Caribbean;Torchy’s Tacos|Mexican`),
+...G("Prairie Village","KS","",`Cafe Provence|French|date;Jun’s Authentic Japanese|Sushi;Korma Sutra|Indian;Meddys|Mediterranean;Penny’s|Thai`),
+...G("Shawnee","KS","",`Hayward’s Pit Bar B Que|BBQ;Old Shawnee Pizza|Pizza;Sushi Mido|Sushi`),
+...G("Independence","MO","",`A Little BBQ Joint|BBQ;American Way Smokehouse|BBQ;Hi-Boy Drive-In|Burgers;V’s Italiano Ristorante|Italian|date;Englewood Cafe|Comfort|comfort`),
+...G("Lee’s Summit","MO","",`Jack Stack Barbecue (Lee’s Summit)|BBQ;La Fuente|Mexican;Pearl Tavern|Seafood;The Happy Greek|Mediterranean`),
+...G("North Kansas City","MO","",`Hawg Jaw Que & Brew|BBQ;Tay’s Burger Shack|Burgers;Trezo Mare|Italian|date;China Palace|Asian;Gordon Ramsay Steak|Steakhouse|date`),
+...G("Belton","MO","",`Pizza Tascio|Pizza;Tara’s Cafe & Malt Shop|Burgers`),
+...G("Blue Springs","MO","",`Zarda Bar-B-Q|BBQ;Momma Ann’z Fried Fish & Chicken|Comfort|comfort`),
+...G("Parkville","MO","",`The Parker Hollow|Seafood|date;Cafe des Amis|French|date`),
+...G("Liberty","MO","",`Ginger Sue’s|Breakfast;Osteria Bianchi|Italian|date;Luigi’s Italian Restaurant|Italian`),
+...G("Raytown","MO","",`Flavor of Himalaya|Indian`),
+...G("Smithville","MO","",`Chop’s BBQ|BBQ`),
+...G("Grandview","MO","",`El Alteno Mexican Grill|Mexican`)
+];
+const DB=[
+["Joe’s Kansas City Bar-B-Que","Kansas City","KS","Westwood area","BBQ",2,39.0559,-94.6325,"Barbecue legend that started inside a gas station.","Z-Man sandwich, burnt ends",["BBQ","Sandwiches","Comfort"],["comfort"]],
+["Arthur Bryant’s","Kansas City","MO","18th & Vine","BBQ",1,39.0912,-94.5617,"Old-school KC barbecue with a famously no-frills vibe.","Burnt ends, sliced beef sandwich",["BBQ","Sandwiches"],["comfort"]],
+["Gates Bar-B-Q","Kansas City","MO","Brooklyn Ave","BBQ",1,39.0935,-94.5625,"A KC barbecue institution with a loud hello at the door.","Ribs, beef on bun",["BBQ","Sandwiches"],["comfort"]],
+["Q39","Kansas City","MO","Midtown","BBQ",2,39.0572,-94.5961,"Competition-style barbecue in a sit-down setting.","Burnt ends, ribs",["BBQ"],["date"]],
+["Jack Stack Barbecue (Freight House)","Kansas City","MO","Freight House","BBQ",3,39.0847,-94.587,"Upscale KC barbecue with a full steakhouse feel.","Burnt ends, crown prime ribs",["BBQ"],["date"]],
+["Slap’s BBQ","Kansas City","KS","Central Ave","BBQ",2,39.1131,-94.6296,"Award-winning barbecue on the Kansas side.","Burnt ends, brisket",["BBQ"],[]],
+["Port Fonda","Kansas City","MO","Midtown","Mexican",2,39.056,-94.5935,"Modern Mexican with a lively patio.","Tacos, margaritas",["Mexican"],["date"]],
+["Garozzo’s Ristorante","Kansas City","MO","Columbus Park","Italian",2,39.1085,-94.5645,"Red-sauce Italian in Columbus Park.","Pasta, chicken spiedini",["Italian","Comfort"],["date","comfort"]],
+["Cascone’s Italian Restaurant","Kansas City","MO","Northland","Italian",2,39.195,-94.567,"Longtime family-style Italian in the Northland.","Pasta, steaks",["Italian","Comfort"],["comfort"]],
+["Lidia’s Kansas City","Kansas City","MO","Freight House","Italian",3,39.0843,-94.5878,"Big, polished Italian in the old Freight House.","Pasta, seasonal specials",["Italian"],["date"]],
+["Grinders","Kansas City","MO","Crossroads","Pizza",2,39.0922,-94.5795,"Pizza and sandwiches in the Crossroads Arts District.","Pizza, sandwiches",["Pizza","Sandwiches"],[]],
+["Waldo Pizza","Kansas City","MO","Waldo","Pizza",2,38.9833,-94.5927,"Neighborhood pizza place in Waldo.","Pizza",["Pizza"],[]],
+["Winstead’s Steakburgers","Kansas City","MO","Country Club Plaza","Burgers",1,39.041,-94.5845,"Steakburgers and shakes, a Plaza classic.","Steakburger, shake",["Burgers","Dessert"],["comfort"]],
+["Town Topic Hamburgers","Kansas City","MO","Downtown","Burgers",1,39.0885,-94.587,"Old-school counter burgers. Reputed to keep late hours (verify).","Slider-style burgers",["Burgers"],["late","comfort"]],
+["Bo Ling’s","Kansas City","MO","Country Club Plaza","Asian",2,39.0431,-94.5847,"Long-running Chinese restaurant on the Plaza.","Chinese favorites",["Asian"],[]],
+["Bristol Seafood + Steak + Social","Kansas City","MO","Power & Light","Seafood",3,39.0995,-94.5805,"Seafood and steak in the Power & Light District.","Seafood, steak",["Seafood"],["date"]],
+["Jerusalem Café","Kansas City","MO","Westport","Mediterranean",2,39.0538,-94.593,"Middle Eastern classics in Westport.","Falafel, hummus, shawarma",["Mediterranean"],[]],
+["Succotash","Kansas City","MO","Union Hill","Breakfast",2,39.0795,-94.571,"Southern-leaning brunch spot.","Brunch plates",["Breakfast","Comfort"],["comfort"]],
+["Blue Bird Bistro","Kansas City","MO","Crossroads","Breakfast",2,39.0862,-94.5845,"Local-ingredient breakfast and brunch.","Breakfast, brunch",["Breakfast"],[]],
+["Stroud’s","Kansas City","MO","South KC","Comfort",2,38.974,-94.57,"Famous for pan-fried chicken and cinnamon rolls.","Fried chicken, cinnamon rolls",["Comfort"],["comfort"]],
+["The Farmhouse","Kansas City","MO","River Market","Comfort",3,39.1089,-94.5818,"Farm-to-table cooking in the River Market.","Seasonal local dishes",["Comfort"],["date"]],
+["Betty Rae’s Ice Cream","Kansas City","MO","River Market","Dessert",1,39.1088,-94.5822,"Small-batch ice cream shop (also has a Waldo location).","Ice cream",["Dessert"],[]]
+].concat(XT).map((a,i)=>({id:"kc"+(i+1),n:a[0],city:a[1],st:a[2],hood:a[3],cu:a[4],p:a[5]||est(a),pe:!a[5],la:a[6],lo:a[7],d:a[8],m:a[9],cats:a[10],tags:a[11]}));
+const EM={BBQ:"🍖",Mexican:"🌮",Italian:"🍝",Asian:"🥡",Burgers:"🍔",Pizza:"🍕",Seafood:"🦐",Breakfast:"🥞",Comfort:"🍗",Sandwiches:"🥪",Mediterranean:"🥙",Dessert:"🍦",Thai:"🍜",Sushi:"🍣",Indian:"🍛",Steakhouse:"🥩",Brunch:"🥂",French:"🥖",Caribbean:"🌴",Ethiopian:"🍲",Vegan:"🥗"};
+const CUS=Object.keys(EM).filter(c=>DB.some(r=>r.cats.includes(c)));
+const $=s=>document.querySelector(s),shuf=a=>[...a].sort(()=>Math.random()-.5);
+let F={cu:"",pr:4,city:"",mode:""},saved=[],mine={},view="home";
+try{F=Object.assign(F,JSON.parse(localStorage.getItem("kcF")||"{}"));saved=JSON.parse(localStorage.getItem("kcS")||"[]");mine=JSON.parse(localStorage.getItem("kcM")||"{}")}catch(e){}
+const persist=()=>{try{localStorage.setItem("kcF",JSON.stringify(F));localStorage.setItem("kcS",JSON.stringify(saved));localStorage.setItem("kcM",JSON.stringify(mine))}catch(e){}$("#cnt").textContent=saved.length};
+const pool=()=>DB.filter(r=>(!F.cu||r.cats.includes(F.cu))&&(r.p?r.p<=F.pr:F.pr==4)&&(!F.city||r.city+" "+r.st==F.city)&&(!F.mode||(F.mode=="cheap"?r.p==1:r.tags.includes(F.mode))));
+const tx=r=>encodeURIComponent(r.n+" "+r.city+" "+r.st);
+const card=(r,x="")=>`<article class="card"><div class="ph" style="background:linear-gradient(135deg,hsl(${(r.id.slice(2)*47)%360} 85% 66%),hsl(${(r.id.slice(2)*47+40)%360} 90% 74%))" aria-hidden="true">${EM[r.cu]}</div><div class="bd"><h3>${r.n}</h3><p class="m">${r.cu} · ${r.p?"$".repeat(r.p)+(r.pe?" (est.)":""):"Price n/a"} · ${r.hood?r.hood+", ":""}${r.city} ${r.st}</p><p>${r.d}</p><p class="k">${r.m?"Known for: "+r.m+" <i>(unverified)</i><br>":""}Hours: Not available · Dining options: Not available</p><div class="tg">${r.cats.map(c=>`<span>${c}</span>`).join("")}${r.tags.map(c=>`<span>${c}</span>`).join("")}</div><p class="k">Public ratings: <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${tx(r)}">Google</a> · <a target="_blank" rel="noopener" href="https://www.yelp.com/search?find_desc=${encodeURIComponent(r.n)}&find_loc=${encodeURIComponent(r.city+" "+r.st)}">Yelp</a> (live, opens a new tab)</p><div class="k rt" data-id="${r.id}">${stars(r.id)}</div><div class="row"><a class="b" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${tx(r)}">View</a><a class="b" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${tx(r)}">Directions</a><button onclick="tog('${r.id}')">${saved.includes(r.id)?"♥ Saved":"♡ Save"}</button>${x}</div></div></article>`;
+function tog(id){saved=saved.includes(id)?saved.filter(s=>s!=id):[...saved,id];persist();if(view=="saved")go("saved");else document.querySelectorAll(`button[onclick="tog('${id}')"]`).forEach(b=>b.textContent=saved.includes(id)?"♥ Saved":"♡ Save")}
+const empty=()=>`<div class="card bd"><h3>Nothing matches. Impressive.</h3><p>Your filters are pickier than you are hungry.</p><button class="p" onclick="clr()">Clear all filters</button></div>`;
+function clr(){F={cu:"",pr:4,city:"",mode:""};persist();fbar();go(view)}
+function fbar(){const cities=[...new Set(DB.map(r=>r.city+" "+r.st))];
+$("#fb").innerHTML=`<label>Cuisine <select onchange="F.cu=this.value;persist()"><option value="">Any</option>${CUS.map(c=>`<option ${F.cu==c?"selected":""}>${c}</option>`).join("")}</select></label><label>Budget <select onchange="F.pr=+this.value;persist()">${[1,2,3,4].map(n=>`<option value="${n}" ${F.pr==n?"selected":""}>${n==4?"Any":"Up to "+"$".repeat(n)}</option>`).join("")}</select></label><label>City <select onchange="F.city=this.value;persist()"><option value="">Any</option>${cities.map(c=>`<option ${F.city==c?"selected":""}>${c}</option>`).join("")}</select></label><label>Mode <select onchange="F.mode=this.value;persist()">${[["","Any"],["date","Date night"],["cheap","Cheap eats"],["comfort","Comfort emergency"],["late","Late-night (reputed)"]].map(o=>`<option value="${o[0]}" ${F.mode==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label><button onclick="clr()">Clear all filters</button><p class="note">No location needed. Distance and open-now filters are off until verified hours and coordinates exist.</p>`}
+function go(v){view=v;history.replaceState(null,"","#"+v);window[v+"V"]();scrollTo(0,0)}
+const A=h=>$("#app").innerHTML=h;
+// HOME
+function homeV(){const f=shuf(DB).slice(0,3);A(`<section class="hero"><h1>KC, what are we eating?</h1><p class="big"><b>Hungry? Indecisive? We’ve got you.</b></p><p>Because deciding what to eat shouldn’t be harder than your actual job.</p><div class="grid g2"><button class="p" onclick="go('feed')">FEED ME NOW</button><button class="y" onclick="go('wheel')">SPIN THE WHEEL</button><button onclick="go('swipe')">LET ME SWIPE</button><button onclick="go('quiz')">HELP ME FIND A CRAVING</button></div><p><button onclick="go('giveup')">I’m not even hungry anymore. Send help.</button></p></section><h2>Popular categories</h2><div class="chips">${CUS.map(c=>`<button onclick="F.cu='${c}';persist();fbar();go('feed')">${EM[c]} ${c}</button>`).join("")}</div><h2>Featured KC spots</h2>${f.map(r=>card(r)).join("")}`)}
+// FEED
+let seen=[],cur=[];
+function feedV(newSet=true){const p=pool();if(!p.length)return A(empty());if(newSet){let fresh=p.filter(r=>!seen.includes(r.id));if(fresh.length<3){seen=[];fresh=p}cur=shuf(fresh).slice(0,3);seen.push(...cur.map(r=>r.id))}
+A(`<h2>Three picks. Go.</h2>${cur.map((r,i)=>card(r,`<button class="p" onclick="this_(${i})">THIS ONE.</button>`)).join("")}<div class="row"><button class="y" onclick="feedV()">GIVE ME THREE DIFFERENT OPTIONS</button><button onclick="surprise()">SURPRISE ME</button></div>`)}
+function this_(i){const r=cur[i];A(`<h2>Great choice. Go eat.</h2>${card(r)}<button onclick="feedV(false)">Wait, show the other picks</button>`)}
+function surprise(){const mine=new Set(DB.filter(r=>saved.includes(r.id)).flatMap(r=>r.cats));let p=pool().filter(r=>!r.cats.some(c=>mine.has(c)));if(!p.length)p=pool();if(!p.length)return A(empty());A(`<h2>Surprise! Outside your usual.</h2>${card(shuf(p)[0])}<button class="y" onclick="surprise()">Again</button>`)}
+// WHEEL
+let wsel=new Set(),ang=0,spinning=false;
+function wheelV(){if(!wsel.size)wsel=new Set(CUS);A(`<h2>Spin the wheel</h2><p class="note">Tap a category to exclude or include it. Only cuisines with restaurants in the database appear.</p><div class="chips" id="wc"></div><canvas id="cv" width="320" height="320" aria-label="Cuisine wheel"></canvas><div class="row"><button class="p" id="sp" onclick="spin()">SPIN</button></div><div id="wr"></div>`);wch();draw()}
+function wch(){$("#wc").innerHTML=CUS.map(c=>`<button class="${wsel.has(c)?"on":""}" aria-pressed="${wsel.has(c)}" onclick="wsel.has('${c}')?wsel.delete('${c}'):wsel.add('${c}');wch();draw()">${EM[c]} ${c}</button>`).join("")}
+const WL=()=>CUS.filter(c=>wsel.has(c));
+function draw(){const c=$("#cv").getContext("2d"),L=WL(),n=L.length||1,s=2*Math.PI/n,cols=["#ff6b57","#ffc93c","#ff9a5c","#e63b2e"];c.clearRect(0,0,320,320);c.font="22px sans-serif";c.textAlign="center";
+L.forEach((k,i)=>{c.beginPath();c.moveTo(160,160);c.arc(160,160,150,ang+i*s,ang+(i+1)*s);c.fillStyle=cols[i%4];c.fill();c.strokeStyle="#fff6e5";c.lineWidth=2;c.stroke();c.save();c.translate(160,160);c.rotate(ang+(i+.5)*s);c.fillText(EM[k],105,8);c.restore()});
+c.beginPath();c.moveTo(150,2);c.lineTo(170,2);c.lineTo(160,28);c.fillStyle="#2b1a14";c.fill()}
+function spin(){const L=WL();if(spinning)return;if(L.length<2)return $("#wr").innerHTML="<p>Pick at least two categories. A wheel with one option is just a door.</p>";
+spinning=true;const t0=performance.now(),a0=ang,tot=Math.PI*2*(5+Math.random()*3)+Math.random()*6.28,D=4000;
+(function f(t){const k=Math.min(1,(t-t0)/D);ang=a0+tot*(1-Math.pow(1-k,3));draw();if(k<1)return requestAnimationFrame(f);spinning=false;
+const s=2*Math.PI/L.length,x=((-Math.PI/2-ang)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),cu=L[Math.floor(x/s)%L.length],p=pool().filter(r=>r.cats.includes(cu));
+$("#wr").innerHTML=`<h2>${EM[cu]} ${cu}!</h2>`+(p.length?card(shuf(p)[0]):`<p>No ${cu} spot matches your filters. Spin again or clear filters.</p>`)})(t0)}
+// SWIPE
+let q=[],qi=0,liked=0;
+function swipeV(){q=shuf(pool());qi=0;if(!q.length)return A(empty());sw()}
+function sw(){if(qi>=q.length)return A(`<h2>That’s the whole deck.</h2><p>You saved ${saved.length} total. Hungry yet?</p><div class="row"><button class="p" onclick="swipeV()">Reshuffle</button><button onclick="go('saved')">See saved</button></div>`);
+A(`<div class="bar"><i style="width:${qi/q.length*100}%"></i></div><p class="note">${qi+1} of ${q.length} explored</p><div id="sw">${card(q[qi])}</div><div class="row" style="justify-content:center"><button onclick="dec(0)" aria-label="Pass">✕ Pass</button><button class="p" onclick="dec(1)" aria-label="Like">♥ Like</button></div><p class="note">Drag the card right to save, left to pass.</p>`);
+const e=$("#sw .card");let x0=null,dx=0;e.onpointerdown=ev=>{if(ev.target.closest("a,button"))return;x0=ev.clientX;e.setPointerCapture(ev.pointerId)};
+e.onpointermove=ev=>{if(x0===null)return;dx=ev.clientX-x0;e.style.transform=`translateX(${dx}px) rotate(${dx/20}deg)`};
+e.onpointerup=()=>{if(x0===null)return;x0=null;if(Math.abs(dx)>90)dec(dx>0?1:0);else e.style.transform=""}}
+function dec(y){if(y&&!saved.includes(q[qi].id)){saved.push(q[qi].id);persist()}qi++;sw()}
+// SAVED
+function savedV(){const l=DB.filter(r=>saved.includes(r.id));A(`<h2>KC food bucket list</h2>`+(l.length?l.map(r=>card(r)).join(""):`<div class="card bd"><p>Nothing saved yet. Swipe right on something.</p><button class="p" onclick="go('swipe')">Go swipe</button></div>`))}
+// MY EATS (private, stored on this device only)
+function stars(id){const m=mine[id]||{};return "My rating: "+[1,2,3,4,5].map(n=>`<button aria-label="${n} of 5 stars" class="${(m.r||0)>=n?"y":""}" style="padding:2px 9px;min-height:36px" onclick="rate('${id}',${n})">★</button>`).join(" ")}
+function rate(id,n){const m=mine[id]||{};if(m.r==n)delete m.r;else m.r=n;if(m.r||m.n||m.t)mine[id]=m;else delete mine[id];persist();if(view=="tried")triedV();else document.querySelectorAll(`.rt[data-id="${id}"]`).forEach(e=>e.innerHTML=stars(id))}
+const esc=s=>(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function nt(id,v){mine[id].n=v;persist()}
+function rm(id){delete mine[id];persist();triedV()}
+function addT(){const id=$("#ad").value;mine[id]=mine[id]||{t:1};persist();triedV()}
+function triedV(){const L=DB.filter(r=>mine[r.id]),g=(t,f)=>{const l=L.filter(f);return l.length?`<h3>${t}</h3>`+l.map(r=>card(r)+`<label class="k">My notes<br><textarea style="width:100%" rows="2" onchange="nt('${r.id}',this.value)">${esc(mine[r.id].n)}</textarea></label> <button onclick="rm('${r.id}')">Remove from My Eats</button>`).join(""):""};
+A(`<h2>My eats</h2><p class="note">Private: stored only on this device, no account. Rate any spot with the stars on its card, or add one here.</p><div class="row"><select id="ad" aria-label="Add a place you tried">${[...DB].sort((a,b)=>a.n.localeCompare(b.n)).map(r=>`<option value="${r.id}">${r.n} (${r.city})</option>`).join("")}</select><button class="p" onclick="addT()">Add to tried</button></div>`+(L.length?g("👍 Loved it",r=>(mine[r.id].r||0)>=4)+g("😐 Meh",r=>mine[r.id].r==3)+g("👎 Didn’t like",r=>mine[r.id].r&&mine[r.id].r<3)+g("Tried, not rated yet",r=>!mine[r.id].r):`<div class="card bd"><p>Nothing yet. Try a place, then come back and rate it.</p></div>`))}
+// QUIZ
+const QS=[["What sounds good?",["Savory","Sweet","Salty","Spicy","Cheesy","Fresh","Crunchy","No idea"]],["What kind of food?",["Comfort food","Something healthy","Fast food","Something adventurous","Something familiar","Surprise me"]],["Temperature preference?",["Hot food","Cold food","Either"]],["Budget?",["Under $10","$10–$20","$20–$35","$35+","No preference"]],["How much effort?",["Drive-through","Pickup","Delivery","Sit-down restaurant","Whatever is easiest"]]];
+const W={Savory:["BBQ","Burgers","Comfort","Italian"],Sweet:["Dessert","Breakfast"],Salty:["Burgers","Pizza","Sandwiches"],Spicy:["Mexican","Asian","BBQ","Thai","Indian"],Cheesy:["Pizza","Italian","Burgers"],Fresh:["Mediterranean","Seafood","Asian","Sushi","Vegan"],Crunchy:["Burgers","Sandwiches","Comfort"],"Comfort food":["Comfort","BBQ","Burgers","Breakfast"],"Something healthy":["Mediterranean","Seafood","Asian"],"Fast food":["Burgers","Sandwiches","Pizza"],"Something adventurous":["Asian","Mediterranean","Mexican"],"Something familiar":["Burgers","Pizza","Italian","BBQ"],"Cold food":["Dessert","Seafood"],"Hot food":["BBQ","Comfort","Italian","Mexican"],"Drive-through":["Burgers"]};
+const BU={"Under $10":[1],"$10–$20":[1,2],"$20–$35":[2,3],"$35+":[3,4]};
+let ans=[],qn=0;
+function quizV(){ans=[];qn=0;qz()}
+function qz(){if(qn>=5)return qres();const[t,o]=QS[qn];A(`<div class="bar"><i style="width:${qn*20}%"></i></div><h2>${qn+1}/5 · ${t}</h2><div class="chips">${o.map(x=>`<button onclick="qa(this.dataset.v)" data-v="${x}">${x}</button>`).join("")}</div><p><button onclick="qa('')">Skip</button></p>`)}
+function qa(v){ans.push(v);qn++;qz()}
+function qres(){const p=pool();if(!p.length)return A(empty());const sc=r=>ans.reduce((s,a)=>s+(W[a]?r.cats.filter(c=>W[a].includes(c)).length*2:0)+(BU[a]&&r.p?(BU[a].includes(r.p)?3:-3):0)+(a=="Sit-down restaurant"&&r.p>=2?1:0),0)+Math.random();
+A(`<h2>Your craving matches</h2>${p.map(r=>[r,sc(r)]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>card(x[0])).join("")}<div class="row"><button class="y" onclick="quizV()">Retake</button></div>`)}
+// GIVE UP
+function giveupV(){A(`<section class="hero"><h1>Okay. Enough thinking. Let’s get you fed.</h1><button class="p" onclick="gp()">JUST PICK SOMETHING.</button></section><div id="gr"></div>`)}
+function gp(){const p=shuf(pool());if(!p.length)return $("#gr").innerHTML=empty();$("#gr").innerHTML=`<h2>Do this one.</h2>${card(p[0])}`+(p.length>1?`<h3>Or, if you must:</h3>${p.slice(1,3).map(r=>card(r)).join("")}`:"")}
+// BROWSE + MAP
+let bm="cards";
+function browseV(){const p=pool();if(!p.length)return A(empty());A(`<div class="row"><button class="${bm=="cards"?"y":""}" onclick="bm='cards';browseV()">Cards</button><button class="${bm=="map"?"y":""}" onclick="bm='map';browseV()">Map</button></div>`+(bm=="map"?`<svg viewBox="0 0 300 300" role="img" aria-label="Schematic map of restaurant locations" style="background:var(--card);border-radius:20px;border:2px solid var(--line);margin-top:10px">${(()=>{const p2=p.filter(r=>r.la),la=p2.map(r=>r.la),lo=p2.map(r=>r.lo),a=Math.min(...la),b=Math.max(...la),c=Math.min(...lo),d=Math.max(...lo);return p2.map(r=>`<g tabindex="0" role="button" style="cursor:pointer" onclick="pin('${r.id}')" onkeydown="if(event.key=='Enter')pin('${r.id}')"><circle cx="${20+260*(d==c?.5:(r.lo-c)/(d-c))}" cy="${280-260*(b==a?.5:(r.la-a)/(b-a))}" r="9" fill="#ff6b57" stroke="#2b1a14" stroke-width="2"/><title>${r.n}</title></g>`).join("")})()}</svg><p class="note">Schematic map from approximate coordinates (no map tiles load here); entries without coordinates aren’t pinned. Tap a pin, then use View or Directions for the real Google Map.</p><div id="pn"></div>`:p.map(r=>card(r)).join("")))}
+function pin(id){$("#pn").innerHTML=card(DB.find(r=>r.id==id))}
+fbar();persist();const h=location.hash.slice(1);go(window[h+"V"]?h:"home");
+</script></body></html>
